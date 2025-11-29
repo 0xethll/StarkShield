@@ -15,8 +15,10 @@ fn compute_commitment(note: Note) -> Field {
     poseidon::bn254::hash_3([note.amount, note.owner_pubkey, note.secret])
 }
 
-fn compute_nullifier(commitment: Field) -> Field {
-    poseidon::bn254::hash_1([commitment])
+// Compute nullifier using both commitment and secret
+// Using commitment and priKey is best but needs different public address derived from prikey
+fn compute_nullifier(commitment: Field, secret: Field) -> Field {
+    poseidon::bn254::hash_2([commitment, secret])
 }
 
 fn verify_merkle_proof(
@@ -31,7 +33,7 @@ fn verify_merkle_proof(
     for i in 0..TREE_DEPTH {
         let path_element = path[i];
 
-        // 根据 index 的第 i 位决定左右位置
+        // Determine if current node is right child (based on i-th bit of index)
         let is_right = (current_index as u32 >> i) & 1;
 
         current = if is_right == 1 {
@@ -98,8 +100,8 @@ fn main(
     assert(input_sum == output_sum, "Value not conserved");
 
     // ===== 4. Nullifier Integrity =====
-    let computed_nullifier_1 = compute_nullifier(old_commitment_1);
-    let computed_nullifier_2 = compute_nullifier(old_commitment_2);
+    let computed_nullifier_1 = compute_nullifier(old_commitment_1, old_note_1.secret);
+    let computed_nullifier_2 = compute_nullifier(old_commitment_2, old_note_2.secret);
 
     assert(nullifier_1 == computed_nullifier_1, "Nullifier 1 mismatch");
     assert(nullifier_2 == computed_nullifier_2, "Nullifier 2 mismatch");
@@ -146,8 +148,8 @@ fn test_transfer_valid() {
     let old_commitment = compute_commitment(old_note);
     let dummy_commitment = compute_commitment(dummy_note);
 
-    let nullifier_1 = compute_nullifier(old_commitment);
-    let nullifier_2 = compute_nullifier(dummy_commitment);
+    let nullifier_1 = compute_nullifier(old_commitment, old_note.secret);
+    let nullifier_2 = compute_nullifier(dummy_commitment, dummy_note.secret);
 
     let new_commitment_1 = compute_commitment(new_note_bob);
     let new_commitment_2 = compute_commitment(new_note_alice);
@@ -186,8 +188,8 @@ fn test_transfer_value_not_conserved() {
 
     let old_commitment = compute_commitment(old_note);
     let dummy_commitment = compute_commitment(dummy_note);
-    let nullifier_1 = compute_nullifier(old_commitment);
-    let nullifier_2 = compute_nullifier(dummy_commitment);
+    let nullifier_1 = compute_nullifier(old_commitment, old_note.secret);
+    let nullifier_2 = compute_nullifier(dummy_commitment, dummy_note.secret);
     let new_commitment_1 = compute_commitment(new_note_1);
     let new_commitment_2 = compute_commitment(new_note_2);
 
@@ -218,8 +220,8 @@ fn test_transfer_wrong_caller() {
 
     let old_commitment = compute_commitment(old_note);
     let dummy_commitment = compute_commitment(dummy_note);
-    let nullifier_1 = compute_nullifier(old_commitment);
-    let nullifier_2 = compute_nullifier(dummy_commitment);
+    let nullifier_1 = compute_nullifier(old_commitment, old_note.secret);
+    let nullifier_2 = compute_nullifier(dummy_commitment, dummy_note.secret);
     let new_commitment_1 = compute_commitment(new_note_1);
     let new_commitment_2 = compute_commitment(new_note_2);
 
