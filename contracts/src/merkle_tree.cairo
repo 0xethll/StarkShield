@@ -2,7 +2,6 @@
 // Implements a binary Merkle tree with depth 20, supporting up to 2^20 = 1,048,576 leaves
 
 use starknet::storage::{Map, StoragePathEntry, StoragePointerReadAccess, StoragePointerWriteAccess};
-use core::poseidon::poseidon_hash_span;
 
 pub const TREE_DEPTH: u32 = 20;
 pub const ROOT_HISTORY_SIZE: u32 = 100;  // Keep last 100 roots (~1-2 hours)
@@ -57,32 +56,6 @@ pub mod MerkleTreeComponent {
     fn hash_pair(left: felt252, right: felt252) -> felt252 {
         let mut data = array![left, right];
         poseidon_hash_span(data.span())
-    }
-
-    // Internal helper: Add a root to history (circular buffer)
-    fn add_root_to_history(ref self: ComponentState<TContractState>, root: felt252) {
-        // Don't add zero root (initial state)
-        if root == 0 {
-            return;
-        }
-
-        let head = self.root_history_head.read();
-
-        // If buffer is full, remove the oldest root
-        if head >= ROOT_HISTORY_SIZE {
-            let oldest_index = head % ROOT_HISTORY_SIZE;
-            let oldest_root = self.historical_roots.entry(oldest_index).read();
-            if oldest_root != 0 {
-                self.root_history.entry(oldest_root).write(false);  // Mark as invalid
-            }
-        }
-
-        // Add new root to circular buffer
-        let new_index = head % ROOT_HISTORY_SIZE;
-        self.historical_roots.entry(new_index).write(root);
-        self.root_history.entry(root).write(true);
-
-        self.root_history_head.write(head + 1);
     }
 
     #[embeddable_as(MerkleTreeImpl)]
@@ -140,7 +113,7 @@ pub mod MerkleTreeComponent {
             };
 
             // Add old root to history before updating to new root
-            add_root_to_history(ref self, old_root);
+            self.add_root_to_history(old_root);
 
             // Update root
             self.root.write(current_hash);
@@ -207,6 +180,36 @@ pub mod MerkleTreeComponent {
             };
 
             current == root
+        }
+    }
+
+    #[generate_trait]
+    pub impl InternalImpl<
+        TContractState, +HasComponent<TContractState>,
+    > of InternalTrait<TContractState> {
+        fn add_root_to_history(ref self: ComponentState<TContractState>, root: felt252) {
+            // Don't add zero root (initial state)
+            if root == 0 {
+                return;
+            }
+
+            let head = self.root_history_head.read();
+
+            // If buffer is full, remove the oldest root
+            if head >= ROOT_HISTORY_SIZE {
+                let oldest_index = head % ROOT_HISTORY_SIZE;
+                let oldest_root = self.historical_roots.entry(oldest_index).read();
+                if oldest_root != 0 {
+                    self.root_history.entry(oldest_root).write(false);  // Mark as invalid
+                }
+            }
+
+            // Add new root to circular buffer
+            let new_index = head % ROOT_HISTORY_SIZE;
+            self.historical_roots.entry(new_index).write(root);
+            self.root_history.entry(root).write(true);
+
+            self.root_history_head.write(head + 1);
         }
     }
 }

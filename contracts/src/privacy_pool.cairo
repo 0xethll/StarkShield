@@ -1,8 +1,6 @@
 // Privacy Pool Contract
 // Implements private payments using ZK proofs on Starknet
 
-use starknet::ContractAddress;
-
 #[starknet::interface]
 pub trait IPrivacyPool<TContractState> {
     // Deposit tokens into the privacy pool
@@ -40,8 +38,8 @@ pub mod PrivacyPool {
         ContractAddress, get_caller_address, get_contract_address,
         storage::{Map, StoragePathEntry, StoragePointerReadAccess, StoragePointerWriteAccess}
     };
-    use openzeppelin::token::erc20::interface::{IERC20Dispatcher, IERC20DispatcherTrait};
-    use super::super::merkle_tree::{MerkleTreeComponent, IMerkleTreeDispatcherTrait};
+    use openzeppelin_token::erc20::interface::{IERC20Dispatcher, IERC20DispatcherTrait};
+    use super::super::merkle_tree::{MerkleTreeComponent};
     use super::super::verifier::{IVerifierDispatcher, IVerifierDispatcherTrait};
 
     // Declare the MerkleTree component
