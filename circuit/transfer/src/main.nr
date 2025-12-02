@@ -1,8 +1,8 @@
 // Transfer Circuit (2-in, 2-out)
 
-use dep::std::hash::poseidon;
+use poseidon::poseidon::bn254;
 
-// Merkle tree depth（2^20 = 1,048,576 notes）
+// Merkle tree depth (2^20 = 1,048,576 notes)
 global TREE_DEPTH: u32 = 20;
 
 struct Note {
@@ -12,13 +12,13 @@ struct Note {
 }
 
 fn compute_commitment(note: Note) -> Field {
-    poseidon::bn254::hash_3([note.amount, note.owner_pubkey, note.secret])
+    bn254::hash_3([note.amount, note.owner_pubkey, note.secret])
 }
 
 // Compute nullifier using both commitment and secret
 // Using commitment and priKey is best but needs different public address derived from prikey
 fn compute_nullifier(commitment: Field, secret: Field) -> Field {
-    poseidon::bn254::hash_2([commitment, secret])
+    bn254::hash_2([commitment, secret])
 }
 
 fn verify_merkle_proof(
@@ -34,12 +34,12 @@ fn verify_merkle_proof(
         let path_element = path[i];
 
         // Determine if current node is right child (based on i-th bit of index)
-        let is_right = (current_index as u32 >> i) & 1;
+        let is_right = (current_index as u32 >> i as u8) & 1;
 
         current = if is_right == 1 {
-            poseidon::bn254::hash_2([path_element, current])
+            bn254::hash_2([path_element, current])
         } else {
-            poseidon::bn254::hash_2([current, path_element])
+            bn254::hash_2([current, path_element])
         };
     }
 
@@ -61,12 +61,12 @@ fn main(
     new_note_2: Note,
 
     // ===== Public Inputs =====
-    pub caller_address: Field,     // Starknet account address of the caller
-    pub merkle_root: pub Field,
-    pub nullifier_1: pub Field,
-    pub nullifier_2: pub Field,
-    pub new_commitment_1: pub Field,
-    pub new_commitment_2: pub Field,
+    caller_address: pub Field,     // Starknet account address of the caller
+    merkle_root: pub Field,
+    nullifier_1: pub Field,
+    nullifier_2: pub Field,
+    new_commitment_1: pub Field,
+    new_commitment_2: pub Field,
 ) {
     // ===== 1. Membership Check =====
     let old_commitment_1 = compute_commitment(old_note_1);
@@ -154,15 +154,25 @@ fn test_transfer_valid() {
     let new_commitment_1 = compute_commitment(new_note_bob);
     let new_commitment_2 = compute_commitment(new_note_alice);
 
-    let merkle_root = old_commitment;
-    let merkle_path_1: [Field; TREE_DEPTH] = [0; TREE_DEPTH];
-    let merkle_path_2: [Field; TREE_DEPTH] = [0; TREE_DEPTH];
+    // Build a simple merkle tree with 2 leaves
+    // old_commitment at index 0, dummy_commitment at index 1
+    let mut merkle_path_1 = [0; TREE_DEPTH];
+    merkle_path_1[0] = dummy_commitment;  // Sibling of old_commitment
+
+    let mut merkle_path_2 = [0; TREE_DEPTH];
+    merkle_path_2[0] = old_commitment;  // Sibling of dummy_commitment
+
+    // Compute root: hash(old_commitment, dummy_commitment) then hash with 0s
+    let mut merkle_root = bn254::hash_2([old_commitment, dummy_commitment]);
+    for _i in 1..TREE_DEPTH {
+        merkle_root = bn254::hash_2([merkle_root, 0]);
+    }
 
     main(
         old_note,
         dummy_note,
-        0,  // index 1
-        0,  // index 2
+        0,  // index 0
+        1,  // index 1
         merkle_path_1,
         merkle_path_2,
         new_note_bob,
@@ -225,8 +235,13 @@ fn test_transfer_wrong_caller() {
     let new_commitment_1 = compute_commitment(new_note_1);
     let new_commitment_2 = compute_commitment(new_note_2);
 
-    let merkle_root = old_commitment;
     let merkle_path: [Field; TREE_DEPTH] = [0; TREE_DEPTH];
+
+    // Compute correct merkle root
+    let mut merkle_root = old_commitment;
+    for _ in 0..TREE_DEPTH {
+        merkle_root = bn254::hash_2([merkle_root, 0]);
+    }
 
     main(
         old_note, dummy_note, 0, 0,

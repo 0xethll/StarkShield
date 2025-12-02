@@ -1,9 +1,9 @@
 // Deposit Circuit
 
-use dep::std::hash::poseidon;
+use poseidon::poseidon::bn254;
 
 fn compute_commitment(amount: Field, owner_pubkey: Field, secret: Field) -> Field {
-    poseidon::bn254::hash_3([amount, owner_pubkey, secret])
+    bn254::hash_3([amount, owner_pubkey, secret])
 }
 
 fn main(

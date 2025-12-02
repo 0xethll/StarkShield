@@ -1,0 +1,30 @@
+caller_address = ""
+merkle_root = ""
+new_commitment_1 = ""
+new_commitment_2 = ""
+nullifier_1 = ""
+nullifier_2 = ""
+old_index_1 = ""
+old_index_2 = ""
+old_path_1 = ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""]
+old_path_2 = ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""]
+
+[new_note_1]
+amount = ""
+owner_pubkey = ""
+secret = ""
+
+[new_note_2]
+amount = ""
+owner_pubkey = ""
+secret = ""
+
+[old_note_1]
+amount = ""
+owner_pubkey = ""
+secret = ""
+
+[old_note_2]
+amount = ""
+owner_pubkey = ""
+secret = ""

@@ -1,6 +1,3 @@
-[package]
-name = "circuit"
-type = "bin"
-authors = [""]
-
-[dependencies]
+[workspace]
+members = ["deposit", "transfer"]
+default-member = "deposit"
