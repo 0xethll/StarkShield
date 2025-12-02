@@ -1,4 +1,4 @@
-amount = ""
-commitment = ""
-owner_pubkey = ""
-secret = ""
+amount = 100
+commitment = '0x12aa98ca5cd2cd8c762d02617c1424b8da6cff4266388507fa53b8ae00f351b4'
+owner_pubkey = 12345
+secret = 67890

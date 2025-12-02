@@ -52,3 +52,14 @@ fn test_deposit_wrong_amount() {
 
     main(alice_pubkey, secret, amount, commitment);
 }
+
+#[test]
+fn print_commitment() {
+    let amount = 100;
+    let owner_pubkey = 12345;
+    let secret = 67890;
+
+    let commitment = compute_commitment(amount, owner_pubkey, secret);
+
+    std::println(commitment);
+}
