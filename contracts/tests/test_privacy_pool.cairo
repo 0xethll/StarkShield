@@ -6,7 +6,7 @@ use snforge_std::{
 };
 
 use contracts::privacy_pool::{IPrivacyPoolDispatcher, IPrivacyPoolDispatcherTrait};
-use contracts::verifier::{IVerifierDispatcher, IVerifierDispatcherTrait};
+use contracts::verifier::{IUltraStarknetZKHonkVerifierDispatcher, IUltraStarknetZKHonkVerifierDispatcherTrait};
 use contracts::mock_erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
 use contracts::merkle_tree::{IMerkleTreeDispatcher, IMerkleTreeDispatcherTrait};
 
@@ -33,31 +33,35 @@ fn deploy_mock_verifier() -> ContractAddress {
 
 // Helper function to deploy PrivacyPool
 fn deploy_privacy_pool(
-    token_address: ContractAddress, verifier_address: ContractAddress
+    token_address: ContractAddress,
+    deposit_verifier_address: ContractAddress,
+    transfer_verifier_address: ContractAddress
 ) -> ContractAddress {
     let contract = declare("PrivacyPool").unwrap().contract_class();
     let mut constructor_calldata = array![];
     token_address.serialize(ref constructor_calldata);
-    verifier_address.serialize(ref constructor_calldata);
+    deposit_verifier_address.serialize(ref constructor_calldata);
+    transfer_verifier_address.serialize(ref constructor_calldata);
     let (contract_address, _) = contract.deploy(@constructor_calldata).unwrap();
     contract_address
 }
 
 // Complete test environment setup
-fn setup() -> (ContractAddress, ContractAddress, ContractAddress, ContractAddress) {
+fn setup() -> (ContractAddress, ContractAddress, ContractAddress, ContractAddress, ContractAddress) {
     let user = contract_address_const::<'user'>();
     let token_address = deploy_mock_erc20(user);
-    let verifier_address = deploy_mock_verifier();
-    let pool_address = deploy_privacy_pool(token_address, verifier_address);
+    let deposit_verifier_address = deploy_mock_verifier();
+    let transfer_verifier_address = deploy_mock_verifier();
+    let pool_address = deploy_privacy_pool(token_address, deposit_verifier_address, transfer_verifier_address);
 
-    (user, token_address, verifier_address, pool_address)
+    (user, token_address, deposit_verifier_address, transfer_verifier_address, pool_address)
 }
 
 // ==================== DEPOSIT TESTS ====================
 
 #[test]
 fn test_deposit_success() {
-    let (user, token_address, _, pool_address) = setup();
+    let (user, token_address, _, _, pool_address) = setup();
 
     // Setup: approve pool to spend tokens
     let token = IERC20Dispatcher { contract_address: token_address };
@@ -93,7 +97,7 @@ fn test_deposit_success() {
 
 #[test]
 fn test_deposit_emits_new_commitment_event() {
-    let (user, token_address, _, pool_address) = setup();
+    let (user, token_address, _, _, pool_address) = setup();
 
     // Setup: approve pool to spend tokens
     let token = IERC20Dispatcher { contract_address: token_address };
@@ -133,7 +137,7 @@ fn test_deposit_emits_new_commitment_event() {
 
 #[test]
 fn test_deposit_updates_merkle_root() {
-    let (user, token_address, _, pool_address) = setup();
+    let (user, token_address, _, _, pool_address) = setup();
 
     // Setup: approve pool to spend tokens
     let token = IERC20Dispatcher { contract_address: token_address };
@@ -174,7 +178,7 @@ fn test_deposit_updates_merkle_root() {
 #[test]
 #[should_panic(expected: ('Invalid deposit proof',))]
 fn test_deposit_fails_with_invalid_proof() {
-    let (user, token_address, verifier_address, pool_address) = setup();
+    let (user, token_address, deposit_verifier_address, _, pool_address) = setup();
 
     // Setup: approve pool to spend tokens
     let token = IERC20Dispatcher { contract_address: token_address };
@@ -182,9 +186,10 @@ fn test_deposit_fails_with_invalid_proof() {
     token.approve(pool_address, DEPOSIT_AMOUNT);
     stop_cheat_caller_address(token_address);
 
-    // Mock verifier to return false (invalid proof)
+    // Mock verifier to return None (invalid proof)
     let commitment: felt252 = 12345;
-    start_mock_call(verifier_address, selector!("verify_deposit_proof"), false);
+    let none_result: Option<Span<u256>> = Option::None;
+    start_mock_call(deposit_verifier_address, selector!("verify_ultra_starknet_zk_honk_proof"), none_result);
 
     // Attempt deposit with invalid proof
     let pool = IPrivacyPoolDispatcher { contract_address: pool_address };
@@ -199,7 +204,7 @@ fn test_deposit_fails_with_invalid_proof() {
 #[test]
 #[should_panic(expected: ('Insufficient allowance',))]
 fn test_deposit_fails_without_approval() {
-    let (user, _, _, pool_address) = setup();
+    let (user, _, _, _, pool_address) = setup();
 
     // Do NOT approve tokens
 
@@ -218,7 +223,7 @@ fn test_deposit_fails_without_approval() {
 
 #[test]
 fn test_transfer_success() {
-    let (user, token_address, _, pool_address) = setup();
+    let (user, token_address, _, _, pool_address) = setup();
 
     // Setup: deposit first
     let token = IERC20Dispatcher { contract_address: token_address };
@@ -257,7 +262,7 @@ fn test_transfer_success() {
 
 #[test]
 fn test_transfer_emits_nullifier_events() {
-    let (user, token_address, _, pool_address) = setup();
+    let (user, token_address, _, _, pool_address) = setup();
 
     // Setup: deposit first
     let token = IERC20Dispatcher { contract_address: token_address };
@@ -315,7 +320,7 @@ fn test_transfer_emits_nullifier_events() {
 
 #[test]
 fn test_transfer_emits_new_commitment_events() {
-    let (user, token_address, _, pool_address) = setup();
+    let (user, token_address, _, _, pool_address) = setup();
 
     // Setup: deposit first
     let token = IERC20Dispatcher { contract_address: token_address };
@@ -376,7 +381,7 @@ fn test_transfer_emits_new_commitment_events() {
 #[test]
 #[should_panic(expected: ('Unknown merkle root',))]
 fn test_transfer_fails_with_unknown_root() {
-    let (user, token_address, _, pool_address) = setup();
+    let (user, token_address, _, _, pool_address) = setup();
 
     // Setup: deposit first
     let token = IERC20Dispatcher { contract_address: token_address };
@@ -408,7 +413,7 @@ fn test_transfer_fails_with_unknown_root() {
 #[test]
 #[should_panic(expected: ('Nullifier 1 already used',))]
 fn test_transfer_fails_with_used_nullifier() {
-    let (user, token_address, _, pool_address) = setup();
+    let (user, token_address, _, _, pool_address) = setup();
 
     // Setup: deposit first
     let token = IERC20Dispatcher { contract_address: token_address };
@@ -447,7 +452,7 @@ fn test_transfer_fails_with_used_nullifier() {
 #[test]
 #[should_panic(expected: ('Must have 2 nullifiers',))]
 fn test_transfer_fails_with_wrong_nullifier_count() {
-    let (user, token_address, _, pool_address) = setup();
+    let (user, token_address, _, _, pool_address) = setup();
 
     // Setup: deposit first
     let token = IERC20Dispatcher { contract_address: token_address };
@@ -477,7 +482,7 @@ fn test_transfer_fails_with_wrong_nullifier_count() {
 #[test]
 #[should_panic(expected: ('Must have 2 new commitments',))]
 fn test_transfer_fails_with_wrong_commitment_count() {
-    let (user, token_address, _, pool_address) = setup();
+    let (user, token_address, _, _, pool_address) = setup();
 
     // Setup: deposit first
     let token = IERC20Dispatcher { contract_address: token_address };
@@ -507,7 +512,7 @@ fn test_transfer_fails_with_wrong_commitment_count() {
 #[test]
 #[should_panic(expected: ('Must have 2 ciphertexts',))]
 fn test_transfer_fails_with_wrong_ciphertext_count() {
-    let (user, token_address, _, pool_address) = setup();
+    let (user, token_address, _, _, pool_address) = setup();
 
     // Setup: deposit first
     let token = IERC20Dispatcher { contract_address: token_address };
@@ -537,7 +542,7 @@ fn test_transfer_fails_with_wrong_ciphertext_count() {
 #[test]
 #[should_panic(expected: ('Invalid transfer proof',))]
 fn test_transfer_fails_with_invalid_proof() {
-    let (user, token_address, verifier_address, pool_address) = setup();
+    let (user, token_address, _, transfer_verifier_address, pool_address) = setup();
 
     // Setup: deposit first
     let token = IERC20Dispatcher { contract_address: token_address };
@@ -554,8 +559,9 @@ fn test_transfer_fails_with_invalid_proof() {
 
     let merkle_root = pool.get_merkle_root();
 
-    // Mock verifier to return false (invalid proof)
-    start_mock_call(verifier_address, selector!("verify_transfer_proof"), false);
+    // Mock verifier to return None (invalid proof)
+    let none_result: Option<Span<u256>> = Option::None;
+    start_mock_call(transfer_verifier_address, selector!("verify_ultra_starknet_zk_honk_proof"), none_result);
 
     // Attempt transfer with invalid proof
     let proof = array![10, 20, 30];
@@ -572,7 +578,7 @@ fn test_transfer_fails_with_invalid_proof() {
 
 #[test]
 fn test_get_merkle_root() {
-    let (user, token_address, _, pool_address) = setup();
+    let (user, token_address, _, _, pool_address) = setup();
 
     let pool = IPrivacyPoolDispatcher { contract_address: pool_address };
 
@@ -598,7 +604,7 @@ fn test_get_merkle_root() {
 
 #[test]
 fn test_is_nullifier_used() {
-    let (user, token_address, _, pool_address) = setup();
+    let (user, token_address, _, _, pool_address) = setup();
 
     let pool = IPrivacyPoolDispatcher { contract_address: pool_address };
 
@@ -636,7 +642,7 @@ fn test_is_nullifier_used() {
 
 #[test]
 fn test_get_commitment_count() {
-    let (user, token_address, _, pool_address) = setup();
+    let (user, token_address, _, _, pool_address) = setup();
 
     let pool = IPrivacyPoolDispatcher { contract_address: pool_address };
 
@@ -675,7 +681,7 @@ fn test_get_commitment_count() {
 
 #[test]
 fn test_multiple_deposits() {
-    let (user, token_address, _, pool_address) = setup();
+    let (user, token_address, _, _, pool_address) = setup();
 
     let pool = IPrivacyPoolDispatcher { contract_address: pool_address };
     let token = IERC20Dispatcher { contract_address: token_address };
@@ -712,7 +718,7 @@ fn test_multiple_deposits() {
 
 #[test]
 fn test_deposit_then_transfer_flow() {
-    let (user, token_address, _, pool_address) = setup();
+    let (user, token_address, _, _, pool_address) = setup();
 
     let pool = IPrivacyPoolDispatcher { contract_address: pool_address };
     let token = IERC20Dispatcher { contract_address: token_address };
@@ -757,7 +763,7 @@ fn test_deposit_then_transfer_flow() {
 
 #[test]
 fn test_transfer_with_historical_root() {
-    let (user, token_address, _, pool_address) = setup();
+    let (user, token_address, _, _, pool_address) = setup();
 
     let pool = IPrivacyPoolDispatcher { contract_address: pool_address };
     let token = IERC20Dispatcher { contract_address: token_address };

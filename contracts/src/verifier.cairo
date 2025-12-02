@@ -1,36 +1,14 @@
 // ZK Proof Verifier Interface
-// This interface defines the contract for ZK proof verification
-// Implementations can be MockVerifier (for testing) or a real Garaga-based verifier (for production)
-
-use starknet::ContractAddress;
+// This interface matches the Garaga-generated verifier contract
+// Garaga verifiers implement the UltraStarknet ZK-HONK verification system
 
 #[starknet::interface]
-pub trait IVerifier<TContractState> {
-    // Verify a deposit proof
-    // Returns true if the proof is valid
-    fn verify_deposit_proof(
+pub trait IUltraStarknetZKHonkVerifier<TContractState> {
+    // Verify a ZK-HONK proof with hints
+    // Returns Option::Some(public_inputs) if proof is valid, Option::None otherwise
+    // The public_inputs array contains the circuit's public inputs
+    fn verify_ultra_starknet_zk_honk_proof(
         self: @TContractState,
-        proof: Span<felt252>,
-        amount: u256,
-        commitment: felt252
-    ) -> bool;
-
-    // Verify a transfer proof
-    // Returns true if the proof is valid
-    // The proof should verify all constraints:
-    // 1. Membership check (old notes in merkle tree)
-    // 2. Ownership check (caller owns the notes)
-    // 3. Value conservation (inputs == outputs)
-    // 4. Nullifier integrity
-    // 5. Output commitment integrity
-    fn verify_transfer_proof(
-        self: @TContractState,
-        proof: Span<felt252>,
-        caller_address: ContractAddress,
-        merkle_root: felt252,
-        nullifier_1: felt252,
-        nullifier_2: felt252,
-        new_commitment_1: felt252,
-        new_commitment_2: felt252
-    ) -> bool;
+        full_proof_with_hints: Span<felt252>,
+    ) -> Option<Span<u256>>;
 }
