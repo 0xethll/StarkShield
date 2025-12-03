@@ -69,7 +69,7 @@ fn test_deposit_success() {
     stop_cheat_caller_address(token_address);
 
     // Prepare deposit parameters
-    let commitment: felt252 = 12345;
+    let commitment: u256 = 12345;
     let proof = array![1, 2, 3];
     let ciphertext: ByteArray = "encrypted_note_data";
 
@@ -107,7 +107,7 @@ fn test_deposit_emits_new_commitment_event() {
     let mut spy = spy_events();
 
     // Prepare deposit parameters
-    let commitment: felt252 = 12345;
+    let commitment: u256 = 12345;
     let proof = array![1, 2, 3];
     let ciphertext: ByteArray = "encrypted_note_data";
 
@@ -149,7 +149,7 @@ fn test_deposit_updates_merkle_root() {
     let initial_root = pool.get_merkle_root();
 
     // First deposit
-    let commitment1: felt252 = 11111;
+    let commitment1: u256 = 11111;
     let proof = array![1, 2, 3];
     let ciphertext: ByteArray = "encrypted_1";
 
@@ -162,7 +162,7 @@ fn test_deposit_updates_merkle_root() {
     assert(root_after_first != 0, 'Root should be non-zero');
 
     // Second deposit
-    let commitment2: felt252 = 22222;
+    let commitment2: u256 = 22222;
     let ciphertext2: ByteArray = "encrypted_2";
 
     start_cheat_caller_address(pool_address, user);
@@ -185,7 +185,7 @@ fn test_deposit_fails_with_invalid_proof() {
     stop_cheat_caller_address(token_address);
 
     // Mock verifier to return None (invalid proof)
-    let commitment: felt252 = 12345;
+    let commitment: u256 = 12345;
     let none_result: Option<Span<u256>> = Option::None;
     start_mock_call(deposit_verifier_address, selector!("verify_ultra_starknet_zk_honk_proof"), none_result);
 
@@ -208,7 +208,7 @@ fn test_deposit_fails_without_approval() {
 
     // Attempt deposit
     let pool = IPrivacyPoolDispatcher { contract_address: pool_address };
-    let commitment: felt252 = 12345;
+    let commitment: u256 = 12345;
     let proof = array![1, 2, 3];
     let ciphertext: ByteArray = "encrypted_note_data";
 
@@ -241,8 +241,8 @@ fn test_transfer_success() {
 
     // Execute transfer
     let proof = array![10, 20, 30];
-    let nullifiers = array![111, 222];
-    let new_commitments = array![333, 444];
+    let nullifiers = array![111_u256, 222_u256];
+    let new_commitments = array![333_u256, 444_u256];
     let ciphertexts = array!["new_encrypted_1", "new_encrypted_2"];
 
     start_cheat_caller_address(pool_address, user);
@@ -282,10 +282,10 @@ fn test_transfer_emits_nullifier_events() {
 
     // Execute transfer
     let proof = array![10, 20, 30];
-    let nullifier_1: felt252 = 111;
-    let nullifier_2: felt252 = 222;
+    let nullifier_1: u256 = 111;
+    let nullifier_2: u256 = 222;
     let nullifiers = array![nullifier_1, nullifier_2];
-    let new_commitments = array![333, 444];
+    let new_commitments = array![333_u256, 444_u256];
     let ciphertexts = array!["new_encrypted_1", "new_encrypted_2"];
 
     start_cheat_caller_address(pool_address, user);
@@ -340,9 +340,9 @@ fn test_transfer_emits_new_commitment_events() {
 
     // Execute transfer
     let proof = array![10, 20, 30];
-    let nullifiers = array![111, 222];
-    let commitment_1: felt252 = 333;
-    let commitment_2: felt252 = 444;
+    let nullifiers = array![111_u256, 222_u256];
+    let commitment_1: u256 = 333;
+    let commitment_2: u256 = 444;
     let new_commitments = array![commitment_1, commitment_2];
     let ciphertext_1: ByteArray = "new_encrypted_1";
     let ciphertext_2: ByteArray = "new_encrypted_2";
@@ -395,12 +395,12 @@ fn test_transfer_fails_with_unknown_root() {
     stop_cheat_caller_address(pool_address);
 
     // Use a fake merkle root
-    let fake_root: felt252 = 999999;
+    let fake_root: u256 = 999999;
 
     // Attempt transfer with unknown root
     let proof = array![10, 20, 30];
-    let nullifiers = array![111, 222];
-    let new_commitments = array![333, 444];
+    let nullifiers = array![111_u256, 222_u256];
+    let new_commitments = array![333_u256, 444_u256];
     let ciphertexts = array!["new_encrypted_1", "new_encrypted_2"];
 
     start_cheat_caller_address(pool_address, user);
@@ -430,8 +430,8 @@ fn test_transfer_fails_with_used_nullifier() {
 
     // First transfer
     let proof = array![10, 20, 30];
-    let nullifiers = array![111, 222];
-    let new_commitments = array![333, 444];
+    let nullifiers = array![111_u256, 222_u256];
+    let new_commitments = array![333_u256, 444_u256];
     let ciphertexts = array!["new_encrypted_1", "new_encrypted_2"];
 
     start_cheat_caller_address(pool_address, user);
@@ -439,7 +439,7 @@ fn test_transfer_fails_with_used_nullifier() {
     stop_cheat_caller_address(pool_address);
 
     // Attempt second transfer with same nullifiers (should fail)
-    let new_commitments2 = array![555, 666];
+    let new_commitments2 = array![555_u256, 666_u256];
     let ciphertexts2 = array!["new_encrypted_3", "new_encrypted_4"];
 
     start_cheat_caller_address(pool_address, user);
@@ -468,8 +468,8 @@ fn test_transfer_fails_with_wrong_nullifier_count() {
 
     // Attempt transfer with only 1 nullifier (should fail)
     let proof = array![10, 20, 30];
-    let nullifiers = array![111]; // Wrong count!
-    let new_commitments = array![333, 444];
+    let nullifiers = array![111_u256]; // Wrong count!
+    let new_commitments = array![333_u256, 444_u256];
     let ciphertexts = array!["new_encrypted_1", "new_encrypted_2"];
 
     start_cheat_caller_address(pool_address, user);
@@ -498,8 +498,8 @@ fn test_transfer_fails_with_wrong_commitment_count() {
 
     // Attempt transfer with only 1 commitment (should fail)
     let proof = array![10, 20, 30];
-    let nullifiers = array![111, 222];
-    let new_commitments = array![333]; // Wrong count!
+    let nullifiers = array![111_u256, 222_u256];
+    let new_commitments = array![333_u256]; // Wrong count!
     let ciphertexts = array!["new_encrypted_1", "new_encrypted_2"];
 
     start_cheat_caller_address(pool_address, user);
@@ -528,8 +528,8 @@ fn test_transfer_fails_with_wrong_ciphertext_count() {
 
     // Attempt transfer with only 1 ciphertext (should fail)
     let proof = array![10, 20, 30];
-    let nullifiers = array![111, 222];
-    let new_commitments = array![333, 444];
+    let nullifiers = array![111_u256, 222_u256];
+    let new_commitments = array![333_u256, 444_u256];
     let ciphertexts = array!["new_encrypted_1"]; // Wrong count!
 
     start_cheat_caller_address(pool_address, user);
@@ -563,8 +563,8 @@ fn test_transfer_fails_with_invalid_proof() {
 
     // Attempt transfer with invalid proof
     let proof = array![10, 20, 30];
-    let nullifiers = array![111, 222];
-    let new_commitments = array![333, 444];
+    let nullifiers = array![111_u256, 222_u256];
+    let new_commitments = array![333_u256, 444_u256];
     let ciphertexts = array!["new_encrypted_1", "new_encrypted_2"];
 
     start_cheat_caller_address(pool_address, user);
@@ -606,7 +606,7 @@ fn test_is_nullifier_used() {
 
     let pool = IPrivacyPoolDispatcher { contract_address: pool_address };
 
-    let nullifier: felt252 = 111;
+    let nullifier: u256 = 111;
 
     // Initially, nullifier should not be used
     assert(!pool.is_nullifier_used(nullifier), 'Should not be used initially');
@@ -626,8 +626,8 @@ fn test_is_nullifier_used() {
 
     // Execute transfer
     let proof = array![10, 20, 30];
-    let nullifiers = array![nullifier, 222];
-    let new_commitments = array![333, 444];
+    let nullifiers = array![nullifier, 222_u256];
+    let new_commitments = array![333_u256, 444_u256];
     let ciphertexts = array!["new_encrypted_1", "new_encrypted_2"];
 
     start_cheat_caller_address(pool_address, user);
@@ -736,8 +736,8 @@ fn test_deposit_then_transfer_flow() {
 
     // Step 2: Execute transfer
     let proof = array![10, 20, 30];
-    let nullifiers = array![111, 222];
-    let new_commitments = array![333, 444];
+    let nullifiers = array![111_u256, 222_u256];
+    let new_commitments = array![333_u256, 444_u256];
     let ciphertexts = array!["new_encrypted_1", "new_encrypted_2"];
 
     start_cheat_caller_address(pool_address, user);
@@ -788,8 +788,8 @@ fn test_transfer_with_historical_root() {
 
     // Step 3: Transfer using historical root (should succeed)
     let proof = array![10, 20, 30];
-    let nullifiers = array![111, 222];
-    let new_commitments = array![333, 444];
+    let nullifiers = array![111_u256, 222_u256];
+    let new_commitments = array![333_u256, 444_u256];
     let ciphertexts = array!["new_encrypted_1", "new_encrypted_2"];
 
     start_cheat_caller_address(pool_address, user);

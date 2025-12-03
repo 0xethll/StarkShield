@@ -7,7 +7,7 @@ pub trait IPrivacyPool<TContractState> {
     fn deposit(
         ref self: TContractState,
         amount: u256,
-        commitment: felt252,
+        commitment: u256,
         proof: Array<felt252>,
         ciphertext: ByteArray
     );
@@ -16,17 +16,17 @@ pub trait IPrivacyPool<TContractState> {
     fn transfer(
         ref self: TContractState,
         proof: Array<felt252>,
-        merkle_root: felt252,
-        nullifiers: Array<felt252>,
-        new_commitments: Array<felt252>,
+        merkle_root: u256,
+        nullifiers: Array<u256>,
+        new_commitments: Array<u256>,
         ciphertexts: Array<ByteArray>
     );
 
     // Get current Merkle root
-    fn get_merkle_root(self: @TContractState) -> felt252;
+    fn get_merkle_root(self: @TContractState) -> u256;
 
     // Check if a nullifier has been used
-    fn is_nullifier_used(self: @TContractState, nullifier: felt252) -> bool;
+    fn is_nullifier_used(self: @TContractState, nullifier: u256) -> bool;
 
     // Get total number of commitments
     fn get_commitment_count(self: @TContractState) -> u32;
@@ -56,7 +56,7 @@ pub mod PrivacyPool {
         #[substorage(v0)]
         merkle_tree: MerkleTreeComponent::Storage,
         // Used nullifiers (nullifier -> bool)
-        nullifiers: Map<felt252, bool>,
+        nullifiers: Map<u256, bool>,
     }
 
     #[event]
@@ -70,7 +70,7 @@ pub mod PrivacyPool {
     #[derive(Drop, starknet::Event)]
     pub struct NewCommitment {
         #[key]
-        pub commitment: felt252,
+        pub commitment: u256,
         pub index: u32,
         pub ciphertext: ByteArray,
     }
@@ -78,7 +78,7 @@ pub mod PrivacyPool {
     #[derive(Drop, starknet::Event)]
     pub struct NullifierUsed {
         #[key]
-        pub nullifier: felt252,
+        pub nullifier: u256,
     }
 
     // Embed the MerkleTree component implementation
@@ -102,7 +102,7 @@ pub mod PrivacyPool {
         fn deposit(
             ref self: ContractState,
             amount: u256,
-            commitment: felt252,
+            commitment: u256,
             proof: Array<felt252>,
             ciphertext: ByteArray
         ) {
@@ -131,7 +131,7 @@ pub mod PrivacyPool {
                 let proof_amount = *public_inputs.at(0);
                 assert(proof_amount == amount, 'Amount mismatch');
 
-                let proof_commitment: felt252 = (*public_inputs.at(1)).try_into().unwrap();
+                let proof_commitment = *public_inputs.at(1);
                 assert(proof_commitment == commitment, 'Commitment mismatch');
             }
 
@@ -150,9 +150,9 @@ pub mod PrivacyPool {
         fn transfer(
             ref self: ContractState,
             proof: Array<felt252>,
-            merkle_root: felt252,
-            nullifiers: Array<felt252>,
-            new_commitments: Array<felt252>,
+            merkle_root: u256,
+            nullifiers: Array<u256>,
+            new_commitments: Array<u256>,
             ciphertexts: Array<ByteArray>
         ) {
             let caller = get_caller_address();
@@ -192,24 +192,24 @@ pub mod PrivacyPool {
             if public_inputs.len() > 0 {
                 // Transfer circuit public inputs: [caller_address, merkle_root, nullifier_1, nullifier_2, new_commitment_1, new_commitment_2]
                 // Note: Index positions may need adjustment based on Garaga's output format
-                let proof_caller_u256 = *public_inputs.at(0);
+                let proof_caller_u256 = *public_inputs.at(1);
                 let proof_caller_felt: felt252 = proof_caller_u256.try_into().unwrap();
                 let proof_caller: ContractAddress = proof_caller_felt.try_into().unwrap();
                 assert(proof_caller == caller, 'Caller mismatch');
 
-                let proof_root: felt252 = (*public_inputs.at(1)).try_into().unwrap();
+                let proof_root: u256 = *public_inputs.at(2);
                 assert(proof_root == merkle_root, 'Root mismatch');
 
-                let proof_nullifier_1: felt252 = (*public_inputs.at(2)).try_into().unwrap();
+                let proof_nullifier_1 = *public_inputs.at(3);
                 assert(proof_nullifier_1 == nullifier_1, 'Nullifier 1 mismatch');
 
-                let proof_nullifier_2: felt252 = (*public_inputs.at(3)).try_into().unwrap();
+                let proof_nullifier_2 = *public_inputs.at(4);
                 assert(proof_nullifier_2 == nullifier_2, 'Nullifier 2 mismatch');
 
-                let proof_commitment_1: felt252 = (*public_inputs.at(4)).try_into().unwrap();
+                let proof_commitment_1 = *public_inputs.at(5);
                 assert(proof_commitment_1 == *new_commitments.at(0), 'Commitment 1 mismatch');
 
-                let proof_commitment_2: felt252 = (*public_inputs.at(5)).try_into().unwrap();
+                let proof_commitment_2 = *public_inputs.at(6);
                 assert(proof_commitment_2 == *new_commitments.at(1), 'Commitment 2 mismatch');
             }
 
@@ -238,11 +238,11 @@ pub mod PrivacyPool {
             });
         }
 
-        fn get_merkle_root(self: @ContractState) -> felt252 {
+        fn get_merkle_root(self: @ContractState) -> u256 {
             self.merkle_tree.get_root()
         }
 
-        fn is_nullifier_used(self: @ContractState, nullifier: felt252) -> bool {
+        fn is_nullifier_used(self: @ContractState, nullifier: u256) -> bool {
             self.nullifiers.entry(nullifier).read()
         }
 

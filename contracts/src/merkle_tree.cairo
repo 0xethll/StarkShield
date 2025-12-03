@@ -9,32 +9,35 @@ pub const ROOT_HISTORY_SIZE: u32 = 100;  // Keep last 100 roots (~1-2 hours)
 // Interface for Merkle Tree operations
 #[starknet::interface]
 pub trait IMerkleTree<TContractState> {
-    fn insert(ref self: TContractState, leaf: felt252) -> u32;
-    fn get_root(self: @TContractState) -> felt252;
+    fn insert(ref self: TContractState, leaf: u256) -> u32;
+    fn get_root(self: @TContractState) -> u256;
     fn get_leaf_count(self: @TContractState) -> u32;
-    fn is_known_root(self: @TContractState, root: felt252) -> bool;
+    fn is_known_root(self: @TContractState, root: u256) -> bool;
     fn verify_proof(
         self: @TContractState,
-        leaf: felt252,
+        leaf: u256,
         index: u32,
-        proof: Span<felt252>
+        proof: Span<u256>
     ) -> bool;
 }
 
 #[starknet::component]
 pub mod MerkleTreeComponent {
     use super::{TREE_DEPTH, ROOT_HISTORY_SIZE, Map, StoragePathEntry, StoragePointerReadAccess, StoragePointerWriteAccess};
-    use core::poseidon::poseidon_hash_span;
+
+    use garaga::hashes::poseidon_hash_2_bn254;
+    use garaga::core::circuit::u256_to_u384;
+    use garaga::core::circuit::into_u256_unchecked;
 
     #[storage]
     pub struct Storage {
-        pub root: felt252,
+        pub root: u256,
         pub next_index: u32,
         // Nested Map: level -> index -> hash
-        pub nodes: Map<u32, Map<u32, felt252>>,
+        pub nodes: Map<u32, Map<u32, u256>>,
         // Root history management (circular buffer)
-        pub root_history: Map<felt252, bool>,        // root -> is_valid
-        pub historical_roots: Map<u32, felt252>,     // index -> root
+        pub root_history: Map<u256, bool>,        // root -> is_valid
+        pub historical_roots: Map<u32, u256>,     // index -> root
         pub root_history_head: u32,                  // circular buffer head pointer
     }
 
@@ -48,14 +51,13 @@ pub mod MerkleTreeComponent {
     pub struct LeafInserted {
         #[key]
         pub index: u32,
-        pub leaf: felt252,
-        pub new_root: felt252,
+        pub leaf: u256,
+        pub new_root: u256,
     }
 
     // Compute Poseidon hash of two field elements
-    fn hash_pair(left: felt252, right: felt252) -> felt252 {
-        let mut data = array![left, right];
-        poseidon_hash_span(data.span())
+    fn hash_pair(left: u256, right: u256) -> u256 {
+        into_u256_unchecked(poseidon_hash_2_bn254(u256_to_u384(left), u256_to_u384(right)))
     }
 
     #[embeddable_as(MerkleTreeImpl)]
@@ -63,7 +65,7 @@ pub mod MerkleTreeComponent {
         TContractState, +HasComponent<TContractState>
     > of super::IMerkleTree<ComponentState<TContractState>> {
         /// Insert a new leaf into the Merkle tree and return its index
-        fn insert(ref self: ComponentState<TContractState>, leaf: felt252) -> u32 {
+        fn insert(ref self: ComponentState<TContractState>, leaf: u256) -> u32 {
             // Save old root to history before updating
             let old_root = self.root.read();
 
@@ -78,11 +80,7 @@ pub mod MerkleTreeComponent {
             let mut current_index = index;
 
             let mut level: u32 = 0;
-            loop {
-                if level >= TREE_DEPTH {
-                    break;
-                }
-
+            while level < TREE_DEPTH {
                 let is_right_node = (current_index % 2) == 1;
                 let sibling_index = if is_right_node {
                     current_index - 1
@@ -94,7 +92,7 @@ pub mod MerkleTreeComponent {
                 let sibling = if sibling_index < self.next_index.read() {
                     self.nodes.entry(level).entry(sibling_index).read()
                 } else {
-                    0 // Zero value for empty nodes
+                    0_u256
                 };
 
                 // Hash with sibling
@@ -125,7 +123,7 @@ pub mod MerkleTreeComponent {
         }
 
         /// Get the current Merkle root
-        fn get_root(self: @ComponentState<TContractState>) -> felt252 {
+        fn get_root(self: @ComponentState<TContractState>) -> u256 {
             self.root.read()
         }
 
@@ -135,7 +133,7 @@ pub mod MerkleTreeComponent {
         }
 
         /// Check if a root is known (current or in history)
-        fn is_known_root(self: @ComponentState<TContractState>, root: felt252) -> bool {
+        fn is_known_root(self: @ComponentState<TContractState>, root: u256) -> bool {
             // Check if it's the current root
             if root == self.root.read() {
                 return true;
@@ -148,24 +146,16 @@ pub mod MerkleTreeComponent {
         /// Verify a Merkle proof
         fn verify_proof(
             self: @ComponentState<TContractState>,
-            leaf: felt252,
+            leaf: u256,
             index: u32,
-            proof: Span<felt252>
+            proof: Span<u256>
         ) -> bool {
             let root = self.root.read();
             let mut current = leaf;
             let mut current_index = index;
 
             let mut i: u32 = 0;
-            loop {
-                if i >= TREE_DEPTH {
-                    break;
-                }
-
-                if i >= proof.len() {
-                    break; // Proof too short
-                }
-
+            while i < TREE_DEPTH && i < proof.len() {
                 let path_element = *proof.at(i);
                 let is_right = (current_index & 1) == 1;
 
@@ -187,7 +177,7 @@ pub mod MerkleTreeComponent {
     pub impl InternalImpl<
         TContractState, +HasComponent<TContractState>,
     > of InternalTrait<TContractState> {
-        fn add_root_to_history(ref self: ComponentState<TContractState>, root: felt252) {
+        fn add_root_to_history(ref self: ComponentState<TContractState>, root: u256) {
             // Don't add zero root (initial state)
             if root == 0 {
                 return;

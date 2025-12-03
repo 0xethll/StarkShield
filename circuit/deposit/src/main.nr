@@ -55,9 +55,9 @@ fn test_deposit_wrong_amount() {
 
 #[test]
 fn print_commitment() {
-    let amount = 100;
-    let owner_pubkey = 12345;
-    let secret = 67890;
+    let amount = 1000000000000000000;
+    let owner_pubkey = 0x44c4aac32ccb5351ef6f70c08b472c794cee7501a6b88a2a1d76eb4038e7948;
+    let secret = 678901;
 
     let commitment = compute_commitment(amount, owner_pubkey, secret);
 

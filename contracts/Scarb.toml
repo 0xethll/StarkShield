@@ -9,9 +9,10 @@ edition = "2024_07"
 starknet = "2.13.1"
 openzeppelin_token = "2.0.0"
 openzeppelin_access = "2.0.0"
+garaga = "1.0.0"
 
 [dev-dependencies]
-snforge_std = "0.52.0"
+snforge_std = "0.53.0"
 assert_macros = "2.13.1"
 
 [[target.starknet-contract]]
