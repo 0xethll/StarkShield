@@ -106,8 +106,9 @@ export function useDeposit(depositVk: Uint8Array | null, ownerAddress: string | 
     } catch (err) {
       console.error('Deposit failed:', err);
       setError(err instanceof Error ? err.message : 'Unknown error');
+      setState(DepositState.Initial); // Reset state on error
     }
-  }, [account, ownerAddress, depositVk, privacyPoolContract, tokenContract, refetchCommitmentCount]);
+  }, [account, ownerAddress, pubKey, depositVk, privacyPoolContract, tokenContract, sendAsync, refetchCommitmentCount]);
 
   const reset = useCallback(() => {
     setState(DepositState.Initial);

@@ -45,11 +45,14 @@ function App() {
   const { balance: tokenBalance, refetch: refetchBalance } = useTokenBalance(address);
 
   // Deposit state
-  const [depositAmount, setDepositAmount] = useState<string>('1000000000000000000'); // 1 token (18 decimals)
+  const [depositAmount, setDepositAmount] = useState<string>('1'); // Amount in MTK
   const [depositVk, setDepositVk] = useState<Uint8Array | null>(null);
 
-  // Use deposit hook (pass derived encryption public key)
-  const { deposit, reset: resetDeposit, state: depositState, error: depositError, txHash: depositTxHash } = useDeposit(depositVk, address, getPublicKey());
+  // Modal state
+  const [showKeysModal, setShowKeysModal] = useState<boolean>(false);
+
+  // Use deposit hook (pass derived encryption public key directly from hasKeys check)
+  const { deposit, reset: resetDeposit, state: depositState, error: depositError, txHash: depositTxHash } = useDeposit(depositVk, address, hasKeys ? getPublicKey() : null);
 
   // Commitment list state
   const [commitments, setCommitments] = useState<Commitment[]>([]);
@@ -111,11 +114,24 @@ function App() {
 
   // Deposit handler
   const handleDeposit = async () => {
-    await deposit(depositAmount);
+    // Check if user has encryption keys
+    if (!hasKeys) {
+      setShowKeysModal(true);
+      return;
+    }
+
+    // Convert MTK to wei (multiply by 10^18)
+    const amountInWei = (parseFloat(depositAmount) * 1e18).toString();
+    await deposit(amountInWei);
     // Update UI after deposit
     updateCommitmentList();
     refetchBalance();
     refetchCommitmentCount();
+  };
+
+  // Quick amount setter
+  const setQuickAmount = (amount: string) => {
+    setDepositAmount(amount);
   };
 
   // Refresh commitments from chain
@@ -130,263 +146,321 @@ function App() {
 
   return (
     <div className="container">
-      <h1>StarkShield - Privacy Pool</h1>
+      {/* Header / Navbar */}
+      <header className="app-header">
+        <h1 className="app-title">🔐 StarkShield</h1>
 
-      {/* Wallet Connection */}
-      <div className="section wallet-section">
-        <h2>Wallet</h2>
-        
-        {address ? (
-          <div>
-            <p>
-              <strong>Address:</strong> {address?.slice(0, 10)}...{address?.slice(-8)}
-            </p>
-            <p>
-              <strong>Token Balance:</strong> {(Number(tokenBalance) / 1e18).toFixed(4)} tokens
-            </p>
-            <button className="secondary-button" onClick={() => disconnect()}>
-              Disconnect
+        <div className="header-actions">
+          {/* Encryption Keys Button */}
+          {isConnected && (
+            <button
+              className={`keys-status-btn ${hasKeys ? 'has-keys' : 'no-keys'}`}
+              onClick={() => setShowKeysModal(true)}
+            >
+              🔑 {hasKeys ? '✓ Keys Generated' : '⚠️ Generate Keys'}
             </button>
-          </div>
-        ) : (
-          <div className="flex flex-col p-8 rounded-xl">
-            {/* <p className="font-bold text-center">You need a Starknet wallet</p> */}
-            {connectors.map((connector) => {
-              if (connector.available()) {
-                return (
-                  <div className="mt-5 flex justify-center" key={connector.id}>
-                    <button onClick={() => connect({ connector })}>
-                      <div className="flex justify-center items-center">
-                        Connect {connector.name}
-                      </div>
-                    </button>
-                  </div>
-                );
-              }
-            })}
-          </div>
-        )}
-      </div>
+          )}
 
-      {/* Encryption Keys Section */}
-      <div className="section encryption-keys-section">
-        <h2>Encryption Keys</h2>
+          {/* Wallet Connection */}
+          {isConnected && (
+            <div className="wallet-info">
+              <span className="wallet-address">
+                {address?.slice(0, 6)}...{address?.slice(-4)}
+              </span>
+              <button className="secondary-button" onClick={() => disconnect()}>
+                Disconnect
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
 
+      {/* Main Content */}
+      <main className="main-content">
         {!isConnected ? (
-          <p style={{ color: '#666', fontStyle: 'italic' }}>
-            Connect wallet to generate encryption keys
-          </p>
-        ) : (
-          <div>
-            {!hasKeys ? (
+          <div className="main-card">
+            <div className="connect-wallet-prompt">
+              <div className="wallet-prompt-icon">🔐</div>
               <div>
-                <p style={{ marginBottom: '10px', fontSize: '14px', color: '#666' }}>
-                  Generate encryption keys by signing a message with your wallet.
-                  This does NOT give access to your funds.
+                <h2 className="wallet-prompt-title">Welcome to StarkShield</h2>
+                <p className="wallet-prompt-description">
+                  Privacy-preserving payment protocol on Starknet. Connect your wallet to start making anonymous transactions.
                 </p>
-                <button
-                  className="primary-button"
-                  onClick={generateKeys}
-                  disabled={keysLoading}
-                >
-                  {keysLoading ? 'Generating...' : 'Generate Encryption Keys'}
-                </button>
-                {keysError && (
-                  <div className="error-message" style={{ marginTop: '10px' }}>
-                    {keysError}
-                  </div>
-                )}
               </div>
-            ) : (
-              <div>
-                <div className="success-message" style={{ marginBottom: '15px' }}>
-                  ✓ Encryption keys generated
-                </div>
 
-                <div style={{ marginBottom: '15px' }}>
-                  <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>
-                    Public Key (share this to receive encrypted notes):
-                  </label>
-                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                    <input
-                      type="text"
-                      value={getPublicKey() || ''}
-                      readOnly
-                      style={{ flex: 1, fontSize: '12px', fontFamily: 'monospace' }}
-                    />
-                    <button
-                      className="secondary-button"
-                      onClick={() => {
-                        const pubKey = getPublicKey();
-                        if (pubKey) {
-                          navigator.clipboard.writeText(pubKey);
-                          alert('Public key copied to clipboard!');
-                        }
-                      }}
-                    >
-                      Copy
-                    </button>
-                  </div>
-                </div>
-
-                <div style={{ marginBottom: '15px' }}>
-                  <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>
-                    Private Key (⚠️ KEEP SECRET - needed to decrypt your notes):
-                  </label>
-                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                    <input
-                      type="password"
-                      value={getPrivateKey() || ''}
-                      readOnly
-                      style={{ flex: 1, fontSize: '12px', fontFamily: 'monospace' }}
-                    />
-                    <button
-                      className="secondary-button"
-                      onClick={() => {
-                        const privKey = getPrivateKey();
-                        if (privKey) {
-                          navigator.clipboard.writeText(privKey);
-                          alert('⚠️ Private key copied to clipboard! Keep it safe!');
-                        }
-                      }}
-                    >
-                      Copy
-                    </button>
-                  </div>
-                  <p style={{ fontSize: '12px', color: '#f44336', marginTop: '5px' }}>
-                    ⚠️ Never share your private key. Anyone with this key can decrypt your notes.
-                  </p>
-                </div>
-
-                <button
-                  className="secondary-button"
-                  onClick={() => {
-                    if (confirm('Are you sure you want to clear your encryption keys? You will need to regenerate them.')) {
-                      clearKeys();
-                    }
-                  }}
-                >
-                  Clear Keys
-                </button>
+              <div className="wallet-buttons-container">
+                {connectors.map((connector) => {
+                  if (connector.available()) {
+                    return (
+                      <button
+                        key={connector.id}
+                        className="wallet-connect-btn"
+                        onClick={() => connect({ connector })}
+                      >
+                        Connect {connector.name}
+                      </button>
+                    );
+                  }
+                })}
               </div>
-            )}
+            </div>
           </div>
-        )}
-      </div>
-
-      {/* Deposit Section */}
-      <div className="section deposit-section">
-        <h2>Deposit</h2>
-
-        {depositState === DepositState.Initial && (
-          <div>
-            <div className="input-group">
-              <label>Amount (wei):</label>
-              <input
-                type="text"
-                value={depositAmount}
-                onChange={(e) => setDepositAmount(e.target.value)}
-                disabled={!isConnected}
-              />
+        ) : (
+          <div className="main-card">
+            {/* Balance Section */}
+            <div className="balance-section">
+              <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 600, opacity: 0.95 }}>
+                Your Balances
+              </h2>
+              <div className="balance-grid">
+                <div className="balance-item">
+                  <div className="balance-label">Total Private Balance</div>
+                  <div className="balance-amount">
+                    {(Number(totalBalance) / 1e18).toFixed(4)} MTK
+                  </div>
+                </div>
+                <div className="balance-item">
+                  <div className="balance-label">Available to Deposit</div>
+                  <div className="balance-amount">
+                    {(Number(tokenBalance) / 1e18).toFixed(4)} MTK
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <button
-              className="primary-button"
-              onClick={handleDeposit}
-              disabled={!isConnected || !depositVk || !hasKeys}
-            >
-              Deposit
-            </button>
+            {/* Deposit Section */}
+            <div className="deposit-section">
+              <h2>Deposit Funds</h2>
 
-            {!isConnected && (
-              <p style={{ color: '#f44336', fontSize: '14px' }}>
-                Please connect wallet first
-              </p>
-            )}
-            {isConnected && !hasKeys && (
-              <p style={{ color: '#f44336', fontSize: '14px' }}>
-                Please generate encryption keys first
-              </p>
-            )}
-          </div>
-        )}
+              {depositState === DepositState.Initial && (
+                <div>
+                  {!hasKeys && (
+                    <div className="deposit-warning">
+                      ⚠️ You need to generate encryption keys before depositing.
+                      <button
+                        className="secondary-button"
+                        style={{ marginLeft: 'auto' }}
+                        onClick={() => setShowKeysModal(true)}
+                      >
+                        Generate Keys
+                      </button>
+                    </div>
+                  )}
 
-        {depositState !== DepositState.Initial && depositState !== DepositState.Completed && (
-          <div className="state-indicator active">
-            <div className="state-dot"></div>
-            <div className="state-label">{depositState}</div>
-          </div>
-        )}
+                  <div className="amount-input-group">
+                    <div className="amount-input-wrapper">
+                      <input
+                        type="number"
+                        value={depositAmount}
+                        onChange={(e) => setDepositAmount(e.target.value)}
+                        placeholder="0.0"
+                        step="0.1"
+                        min="0"
+                      />
+                      <span className="amount-unit">MTK</span>
+                    </div>
 
-        {depositError && (
-          <div className="error-message">
-            Error at stage '{depositState}': {depositError}
-          </div>
-        )}
+                    <div className="quick-amount-buttons">
+                      <button className="quick-amount-btn" onClick={() => setQuickAmount('0.1')}>
+                        0.1 MTK
+                      </button>
+                      <button className="quick-amount-btn" onClick={() => setQuickAmount('0.5')}>
+                        0.5 MTK
+                      </button>
+                      <button className="quick-amount-btn" onClick={() => setQuickAmount('1')}>
+                        1 MTK
+                      </button>
+                      <button className="quick-amount-btn" onClick={() => setQuickAmount('5')}>
+                        5 MTK
+                      </button>
+                    </div>
+                  </div>
 
-        {depositState === DepositState.Completed && (
-          <div>
-            <div className="success-message">
-              Deposit completed successfully!
-              {depositTxHash && (
-                <p style={{ fontSize: '12px', marginTop: '5px' }}>
-                  TX: {depositTxHash.slice(0, 10)}...{depositTxHash.slice(-8)}
-                </p>
+                  <button
+                    className="primary-button"
+                    onClick={handleDeposit}
+                    disabled={!depositVk || !depositAmount || parseFloat(depositAmount) <= 0}
+                  >
+                    Deposit to Privacy Pool
+                  </button>
+                </div>
+              )}
+
+              {depositState !== DepositState.Initial && depositState !== DepositState.Completed && (
+                <div className="state-indicator active">
+                  <div className="state-dot"></div>
+                  <div className="state-label">{depositState}</div>
+                </div>
+              )}
+
+              {depositError && (
+                <div className="error-message">
+                  Error at stage '{depositState}': {depositError}
+                </div>
+              )}
+
+              {depositState === DepositState.Completed && (
+                <div>
+                  <div className="success-message">
+                    ✓ Deposit completed successfully!
+                    {depositTxHash && (
+                      <p style={{ fontSize: '0.85rem', marginTop: '0.5rem', opacity: 0.9 }}>
+                        TX: {depositTxHash.slice(0, 10)}...{depositTxHash.slice(-8)}
+                      </p>
+                    )}
+                  </div>
+                  <button className="reset-button" onClick={resetDeposit}>
+                    Make Another Deposit
+                  </button>
+                </div>
               )}
             </div>
-            <button className="reset-button" onClick={resetDeposit}>
-              Make Another Deposit
-            </button>
+
+            {/* Commitments Section */}
+            <div className="commitments-section">
+              <div className="commitments-header">
+                <h2>Your Commitments</h2>
+                <button className="secondary-button" onClick={handleRefreshCommitments}>
+                  🔄 Refresh
+                </button>
+              </div>
+
+              {commitments.length === 0 ? (
+                <p style={{ color: '#718096', fontStyle: 'italic', textAlign: 'center', padding: '2rem' }}>
+                  No commitments yet. Make a deposit to get started!
+                </p>
+              ) : (
+                <div className="commitments-grid">
+                  {commitments.map((comm, idx) => (
+                    <div key={idx} className="commitment-card">
+                      <div className="commitment-card-header">
+                        <span className="commitment-index">#{comm.index}</span>
+                        <span className="commitment-amount">
+                          {comm.note ? (Number(comm.note.amount) / 1e18).toFixed(4) : 'Encrypted'} MTK
+                        </span>
+                      </div>
+                      <div className="commitment-details">
+                        <div className="commitment-detail-row">
+                          <span className="commitment-detail-label">Commitment</span>
+                          <span className="commitment-detail-value">
+                            {comm.commitment.slice(0, 12)}...{comm.commitment.slice(-10)}
+                          </span>
+                        </div>
+                        {comm.transactionHash && (
+                          <div className="commitment-detail-row">
+                            <span className="commitment-detail-label">Transaction</span>
+                            <span className="commitment-detail-value">
+                              {comm.transactionHash.slice(0, 12)}...{comm.transactionHash.slice(-10)}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
-      </div>
+      </main>
 
-      {/* Commitment List */}
-      <div className="section commitments-section">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2>Your Commitments</h2>
-          <button className="secondary-button" onClick={handleRefreshCommitments}>
-            Refresh
-          </button>
+      {/* Encryption Keys Modal */}
+      {showKeysModal && (
+        <div className="modal-overlay" onClick={() => setShowKeysModal(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>🔑 Encryption Keys</h2>
+              <button className="modal-close-btn" onClick={() => setShowKeysModal(false)}>
+                ✕
+              </button>
+            </div>
+
+            <div className="modal-body">
+              {!hasKeys ? (
+                <div>
+                  <p style={{ marginBottom: '1.5rem', color: '#4a5568' }}>
+                    Generate encryption keys by signing a message with your wallet.
+                    This does <strong>NOT</strong> give access to your funds.
+                  </p>
+                  <button
+                    className="primary-button"
+                    onClick={generateKeys}
+                    disabled={keysLoading}
+                    style={{ width: '100%' }}
+                  >
+                    {keysLoading ? 'Generating...' : '🔑 Generate Encryption Keys'}
+                  </button>
+                  {keysError && (
+                    <div className="error-message" style={{ marginTop: '1rem' }}>
+                      {keysError}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div>
+                  <div className="success-message" style={{ marginBottom: '1.5rem' }}>
+                    ✓ Encryption keys generated successfully
+                  </div>
+
+                  <div className="key-field">
+                    <label>Public Key (share to receive encrypted notes):</label>
+                    <div className="key-input-group">
+                      <input type="text" value={getPublicKey() || ''} readOnly />
+                      <button
+                        className="secondary-button copy-btn"
+                        onClick={() => {
+                          const pubKey = getPublicKey();
+                          if (pubKey) {
+                            navigator.clipboard.writeText(pubKey);
+                            alert('Public key copied to clipboard!');
+                          }
+                        }}
+                      >
+                        Copy
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="key-field">
+                    <label>Private Key (⚠️ KEEP SECRET):</label>
+                    <div className="key-input-group">
+                      <input type="password" value={getPrivateKey() || ''} readOnly />
+                      <button
+                        className="secondary-button copy-btn"
+                        onClick={() => {
+                          const privKey = getPrivateKey();
+                          if (privKey) {
+                            navigator.clipboard.writeText(privKey);
+                            alert('⚠️ Private key copied! Keep it safe!');
+                          }
+                        }}
+                      >
+                        Copy
+                      </button>
+                    </div>
+                    <div className="key-warning">
+                      ⚠️ Never share your private key. Anyone with this can decrypt your notes.
+                    </div>
+                  </div>
+
+                  <button
+                    className="danger-button"
+                    style={{ width: '100%', marginTop: '1rem' }}
+                    onClick={() => {
+                      if (confirm('Are you sure you want to clear your encryption keys? You will need to regenerate them.')) {
+                        clearKeys();
+                        setShowKeysModal(false);
+                      }
+                    }}
+                  >
+                    Clear Keys
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
-
-        <div className="balance-display">
-          <strong>Total Balance:</strong> {(Number(totalBalance) / 1e18).toFixed(4)} tokens
-        </div>
-
-        {commitments.length === 0 ? (
-          <p style={{ color: '#666', fontStyle: 'italic' }}>No commitments yet</p>
-        ) : (
-          <table className="commitments-table">
-            <thead>
-              <tr>
-                <th>Index</th>
-                <th>Commitment</th>
-                <th>Amount</th>
-                <th>TX Hash</th>
-              </tr>
-            </thead>
-            <tbody>
-              {commitments.map((comm, idx) => (
-                <tr key={idx}>
-                  <td>{comm.index}</td>
-                  <td>{comm.commitment.slice(0, 10)}...{comm.commitment.slice(-8)}</td>
-                  <td>{comm.note ? (Number(comm.note.amount) / 1e18).toFixed(4) : 'Encrypted'}</td>
-                  <td>
-                    {comm.transactionHash ? (
-                      <span>
-                        {comm.transactionHash.slice(0, 6)}...{comm.transactionHash.slice(-4)}
-                      </span>
-                    ) : (
-                      '-'
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      )}
     </div>
   )
 }
