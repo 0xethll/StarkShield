@@ -3,7 +3,8 @@
  */
 
 import { useState, useCallback } from 'react';
-import { useAccount, useContract } from '@starknet-react/core';
+import { useAccount, useContract, useSendTransaction } from '@starknet-react/core';
+import { cairo } from 'starknet';
 import { DepositState } from '../types';
 import { generateDepositProof } from '../helpers/deposit';
 import { PRIVACY_POOL_ADDRESS, PRIVACY_POOL_ABI, MOCK_ERC20_ADDRESS, ERC20_ABI } from '../helpers/contracts';
@@ -26,6 +27,8 @@ export function useDeposit(depositVk: Uint8Array | null, ownerAddress: string | 
     address: MOCK_ERC20_ADDRESS,
     abi: ERC20_ABI,
   });
+
+  const { sendAsync } = useSendTransaction({});
 
   const deposit = useCallback(async (amount: string) => {
     if (!account) {
@@ -68,37 +71,21 @@ export function useDeposit(depositVk: Uint8Array | null, ownerAddress: string | 
 
       console.log('Proof generated:', { proof, commitment, ciphertext });
 
-      // Approve tokens
-      setState(DepositState.ApprovingTokens);
-
-      const amountU256 = {
-        low: BigInt(amount),
-        high: 0n
-      };
-
-      const approveTx = await tokenContract.approve(PRIVACY_POOL_ADDRESS, amountU256);
-      await account.waitForTransaction(approveTx.transaction_hash);
-      console.log('Tokens approved:', approveTx.transaction_hash);
-
-      // Submit deposit
+      // Submit approve and deposit in a single transaction
       setState(DepositState.SubmittingDeposit);
 
-      const commitmentU256 = {
-        low: BigInt(commitment),
-        high: 0n
-      };
-
+      const amountU256 = cairo.uint256(amount);
+      const commitmentU256 = cairo.uint256(commitment);
       const proofFelts = proof.map(p => BigInt(p));
 
-      const depositTx = await privacyPoolContract.deposit(
-        amountU256,
-        commitmentU256,
-        proofFelts,
-        ciphertext
-      );
+      const calls = [
+        tokenContract.populate("approve", [PRIVACY_POOL_ADDRESS, amountU256]),
+        privacyPoolContract.populate("deposit", [amountU256, commitmentU256, proofFelts, ciphertext])
+      ];
 
-      await account.waitForTransaction(depositTx.transaction_hash);
-      console.log('Deposit submitted:', depositTx.transaction_hash);
+      const { transaction_hash } = await sendAsync(calls);
+      await account.waitForTransaction(transaction_hash);
+      console.log('Approve and deposit submitted:', transaction_hash);
 
       // Save note to storage
       const { data: countData } = await refetchCommitmentCount();
@@ -110,11 +97,11 @@ export function useDeposit(depositVk: Uint8Array | null, ownerAddress: string | 
         ownerPubkey: ownerAddress,
         secret,
         index: commitmentCount - 1,
-        transactionHash: depositTx.transaction_hash,
+        transactionHash: transaction_hash,
         timestamp: Date.now()
       });
 
-      setTxHash(depositTx.transaction_hash);
+      setTxHash(transaction_hash);
       setState(DepositState.Completed);
     } catch (err) {
       console.error('Deposit failed:', err);
