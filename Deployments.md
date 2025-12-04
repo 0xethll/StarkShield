@@ -77,15 +77,23 @@ Contract Address: 0x05797c036d20e3f1fbcf0af233ad25ead70b924d4a3d48c4bc4bb3558423
 Transaction Hash: 0x02426aef92e618d0f443b5c8c26ecf14de5120eb66e664014b5c60371f0f3cd1
 ```
 
+```bash
+sncast \
+  invoke \
+  --contract-address 0x05797c036d20e3f1fbcf0af233ad25ead70b924d4a3d48c4bc4bb35584237e06 \
+  --function "transfer" \
+  --arguments '0x02BA0fF3EC30B6a93976Ac64007F3b55fE2aEc50Cfc9A527d879BF629b804F07,10000000000000000000'
+```
+
 # Privacy Pool
 
 ```bash
 sncast declare --contract-name PrivacyPool
 
-Class Hash:       0x233a4d187d6c6e0e0149381cb30e050776e649537d91c94bdc209162b5dbe9
-Transaction Hash: 0x22db5b56407905bc8efdaf654b168368496b28eee6befd622ad8a4303f5d85a
+Class Hash:       0x115b4f2ffc429d076ceb907a418ed32c8ec23ab4b4552166f88fff271409edd
+Transaction Hash: 0x5c45b1712222cff38ee3f54e060ad89c8cbca2e5af92534bdd37275225bab72
 
-sncast --account ztarknet deploy --class-hash 0x233a4d187d6c6e0e0149381cb30e050776e649537d91c94bdc209162b5dbe9 --arguments '<token_address: ContractAddress>, <deposit_verifier_address: ContractAddress>, <transfer_verifier_address: ContractAddress>' --url https://ztarknet-madara.d.karnot.xyz
+sncast --account ztarknet deploy --class-hash 0x115b4f2ffc429d076ceb907a418ed32c8ec23ab4b4552166f88fff271409edd --arguments '<token_address: ContractAddress>, <deposit_verifier_address: ContractAddress>, <transfer_verifier_address: ContractAddress>' --url https://ztarknet-madara.d.karnot.xyz
 
 ```
 
@@ -93,10 +101,6 @@ sncast --account ztarknet deploy --class-hash 0x233a4d187d6c6e0e0149381cb30e0507
 sncast --account ztarknet deploy --class-hash 0x233a4d187d6c6e0e0149381cb30e050776e649537d91c94bdc209162b5dbe9 --arguments '0x05797c036d20e3f1fbcf0af233ad25ead70b924d4a3d48c4bc4bb35584237e06,0x78c1db86b0b36d75992d900bb8486dae1bf3158de4fbe896151d66951e0a775,0x4d57f815c710b32ad5be4f9ec30cc78da9fd83053eadbf8585fdff485b99685'
 Success: Deployment completed
 
-Contract Address: 0x007cecf3443e0603160dd1d9b298ada17fb0d09d24f38ff3b8c33adf783b9332
-Transaction Hash: 0x027979391e86627f19b86e6a754cf8b4d3031f3afc73ccd126266ac3abe772e8
-
-To see deployment details, visit:
-contract: https://sepolia.starkscan.co/contract/0x007cecf3443e0603160dd1d9b298ada17fb0d09d24f38ff3b8c33adf783b9332
-transaction: https://sepolia.starkscan.co/tx/0x027979391e86627f19b86e6a754cf8b4d3031f3afc73ccd126266ac3abe772e8
+Contract Address: 0x05cc41a3435a4a45ba67160656853106718ff9bbff1a9ee3b3ec61d72e8a1ba5
+Transaction Hash: 0x07cc5eb4b4cd5b576c43969ccc4d28c1aca0fd310f0cdd0dde952a0c74894362
 ```

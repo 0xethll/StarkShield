@@ -33,6 +33,9 @@ install-barretenberg:
 ## Copy artifacts to app folder
 
 artifacts:
-	cp ./circuit/target/circuit.json ./app/src/assets/circuit.json
-	cp ./circuit/target/vk ./app/src/assets/vk.bin
-	cp ./verifier/target/release/verifier_UltraStarknetZKHonkVerifier.contract_class.json ./app/src/assets/verifier.json
+	cp ./circuit/target/deposit.json ./app/src/assets/deposit.json
+	cp ./circuit/target/transfer.json ./app/src/assets/transfer.json
+	cp ./circuit/target/deposit_vk/vk ./app/src/assets/deposit_vk/vk.bin
+	cp ./circuit/target/transfer_vk/vk ./app/src/assets/transfer_vk/vk.bin
+	cp ./verifier_deposit/target/release/verifier_deposit_UltraStarknetZKHonkVerifier.contract_class.json ./app/src/assets/deposit_verifier.json
+	cp ./verifier_transfer/target/release/verifier_transfer_UltraStarknetZKHonkVerifier.contract_class.json ./app/src/assets/transfer_verifier.json

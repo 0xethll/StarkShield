@@ -73,27 +73,29 @@ Compile
 cd circuit
 nargo compile --package deposit
 nargo compile --package transfer
+# or
+nargo build --workspace
 ```
 
 
 Execute the circuit to generate a witness:
 
 ```bash
-nargo execute witness
+nargo execute --package deposit
+
+nargo execute --workspace
 ```
 
 Prove the circuit:
 
 ```bash
-bb prove --scheme ultra_honk --zk --oracle_hash starknet -b ./target/circuit.json -w ./target/witness.gz -o ./target
+bb prove --scheme ultra_honk --zk --oracle_hash starknet -b ./target/deposit.json -w ./target/deposit.gz -o ./target deposit_proof
 ```
 
 Generate a verifying key:
 
 ```bash
-bb write_vk --scheme ultra_honk --oracle_hash starknet -b ./target/deposit.json -o ./deposit/target
-
-bb write_vk --scheme ultra_honk --oracle_hash starknet -b ./target/transfer.json -o ./transfer/target
+bb write_vk --scheme ultra_honk --oracle_hash starknet -b ./target/deposit.json -o ./target/deposit_vk
 ```
 
 ### Generate and verifier contract
@@ -102,10 +104,7 @@ Let Garaga automatically generate a Scarb project for you:
 
 ```bash
 cd ..
-
-garaga gen --system ultra_starknet_zk_honk --vk ./circuit/deposit/target/vk --project-name verifier_deposit
-
-garaga gen --system ultra_starknet_zk_honk --vk ./circuit/transfer/target/vk --project-name verifier_transfer
+garaga gen --system ultra_starknet_zk_honk --vk ./circuit/target/deposit_vk/vk --project-name verifier_deposit
 ```
 
 Now we can build the contract:
@@ -146,14 +145,14 @@ What just happened:
 Serialize Noir proof as contract calldata:
 
 ```bash
-garaga calldata --system ultra_starknet_zk_honk --proof circuit/target/proof --vk circuit/target/vk --public-inputs circuit/target/public_inputs > calldata.txt
+garaga calldata --system ultra_starknet_zk_honk --proof ./target/deposit_proof/proof --vk ./target/deposit_vk/vk --public-inputs ./target/deposit_proof/public_inputs > calldata.txt
 ```
 
 Let's first call the verifier contract (without creating a transaction):
 
 ```bash
 sncast call \
-    --contract-address 0x02048def58e122c910f80619ebab076b0ef5513550d38afdfdf2d8a1710fa7c6 \
+    --contract-address 0x78c1db86b0b36d75992d900bb8486dae1bf3158de4fbe896151d66951e0a775 \
     --function "verify_ultra_starknet_zk_honk_proof" \
     --calldata $(cat calldata.txt)
 ```
@@ -162,7 +161,7 @@ Now let's invoke the verifier contract:
 
 ```bash
 sncast invoke \
-  --contract-address 0x02048def58e122c910f80619ebab076b0ef5513550d38afdfdf2d8a1710fa7c6 \
+  --contract-address 0x78c1db86b0b36d75992d900bb8486dae1bf3158de4fbe896151d66951e0a775 \
   --function "verify_ultra_starknet_zk_honk_proof" \
   --calldata $(cat calldata.txt)
 ```
