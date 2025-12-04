@@ -3,85 +3,130 @@
  */
 
 import { Buffer } from 'buffer';
+import { buildPoseidon } from "circomlibjs";
+import { encrypt, decrypt, PrivateKey, PublicKey } from 'eciesjs';
 
 /**
- * Simple XOR encryption for demonstration purposes
- * In production, use proper encryption like ECIES
+ * Fixed message for signature-based key derivation
+ * Users sign this message to generate their encryption keypair
+ */
+export const ENCRYPTION_SIGNATURE_MESSAGE = 'Generate encryption keys';
+
+
+/**
+ * Derive encryption keypair from Starknet wallet signature
+ * This implements the signature-derived key approach for Web3 DApps
  *
- * Note: Since owner_pubkey is now the Starknet wallet address,
- * anyone can decrypt ciphertexts if needed. The privacy comes from
- * the nullifier mechanism, not from encryption.
+ * @param signature - Starknet signature array (r, s components as bigints or strings)
+ * @returns Object containing privateKey and publicKey as hex strings for encryption
+ */
+export async function deriveKeyPairFromSignature(
+  signature: string[] | bigint[]
+): Promise<{ privateKey: string; publicKey: string }> {
+  // Convert signature components to a consistent format
+  const sigString = signature.map(s => BigInt(s).toString(16).padStart(64, '0')).join('');
+
+  // Hash the signature using SHA-256 to derive a seed
+  const msgBuffer = Buffer.from(sigString, 'hex');
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+  const hashBytes = new Uint8Array(hashBuffer);
+
+  // Use the hash as a secp256k1 private key (32 bytes)
+  // eciesjs expects hex string without 0x prefix for PrivateKey
+  const privateKeyHex = Buffer.from(hashBytes).toString('hex');
+
+  // Derive public key using eciesjs
+  const privateKey = PrivateKey.fromHex(privateKeyHex);
+  const publicKey = privateKey.publicKey;
+
+  return {
+    privateKey: privateKey.toHex(),  // Returns hex without 0x prefix
+    publicKey: publicKey.toHex(),    // Returns compressed public key hex
+  };
+}
+
+
+/**
+ * Encrypt note using recipient's public key (ECIES encryption)
+ * @param note - The note to encrypt
+ * @param pubKeyHex - The recipient's public key in hex format (with or without 0x prefix)
+ * @returns Encrypted ciphertext as hex string
  */
 export function encryptNote(
   note: { amount: string; owner_pubkey: string; secret: string },
-  ownerAddress: string
+  pubKeyHex: string
 ): string {
   const noteStr = JSON.stringify(note);
-  const keyBigInt = BigInt(ownerAddress);
+  const noteBytes = Buffer.from(noteStr, 'utf8');
 
-  // Convert string to bytes and XOR with key
-  const encrypted: number[] = [];
-  for (let i = 0; i < noteStr.length; i++) {
-    const charCode = noteStr.charCodeAt(i);
-    const keyByte = Number((keyBigInt >> BigInt(i % 32)) & BigInt(0xFF));
-    encrypted.push(charCode ^ keyByte);
-  }
+  // Remove 0x prefix if present
+  const cleanPubKey = pubKeyHex.startsWith('0x') ? pubKeyHex.slice(2) : pubKeyHex;
+
+  // Parse public key and encrypt
+  const recipientPublicKey = PublicKey.fromHex(cleanPubKey);
+  const encrypted = encrypt(recipientPublicKey.toHex(), noteBytes);
 
   // Return as hex string
   return Buffer.from(encrypted).toString('hex');
 }
 
 /**
- * Decrypt note using owner address
+ * Decrypt note using private key (ECIES decryption)
+ * @param ciphertext - The encrypted note as hex string
+ * @param privateKeyHex - The private key used for decryption (with or without 0x prefix)
+ * @returns Decrypted note object or null if decryption fails
  */
 export function decryptNote(
   ciphertext: string,
-  ownerAddress: string
+  privateKeyHex: string
 ): { amount: string; owner_pubkey: string; secret: string } | null {
   try {
-    const keyBigInt = BigInt(ownerAddress);
-    const encrypted = Buffer.from(ciphertext, 'hex');
+    // Remove 0x prefix if present
+    const cleanPrivKey = privateKeyHex.startsWith('0x') ? privateKeyHex.slice(2) : privateKeyHex;
+    const cleanCiphertext = ciphertext.startsWith('0x') ? ciphertext.slice(2) : ciphertext;
 
-    // XOR to decrypt
-    const decrypted: number[] = [];
-    for (let i = 0; i < encrypted.length; i++) {
-      const keyByte = Number((keyBigInt >> BigInt(i % 32)) & BigInt(0xFF));
-      decrypted.push(encrypted[i] ^ keyByte);
-    }
+    // Convert hex to buffer
+    const encryptedBuffer = Buffer.from(cleanCiphertext, 'hex');
 
-    const noteStr = String.fromCharCode(...decrypted);
-    return JSON.parse(noteStr);
-  } catch (error) {
-    console.error('Failed to decrypt note:', error);
+    // Decrypt
+    const decrypted = decrypt(cleanPrivKey, encryptedBuffer);
+
+    // Parse JSON - decrypted is already a Buffer, convert to string
+    return JSON.parse(Buffer.from(decrypted).toString('utf8'));
+  } catch (e) {
+    console.error("Decrypt failed", e);
     return null;
   }
 }
 
 /**
- * Compute Poseidon commitment
- * Note: This uses the Noir circuit format
+ * Compute Poseidon commitment using circomlibjs
+ * This matches the Noir circuit: bn254::hash_3([amount, owner_pubkey, secret])
+ * Compatible with Circom and Noir Poseidon implementations on BN254
  */
-export function computeCommitment(
+export async function computeCommitment(
   amount: string,
   ownerPubkey: string,
   secret: string
-): string {
-  // This is a placeholder - in practice, you need to use the actual Poseidon hash
-  // from the Noir circuit or a compatible library
-  // For now, we'll use a simple hash as placeholder
-  const input = `${amount}${ownerPubkey}${secret}`;
-  const hash = simpleHash(input);
-  return '0x' + hash.toString(16);
-}
+): Promise<string> {
+  // Initialize Poseidon hash function
+  const poseidon = await buildPoseidon();
+  const F = poseidon.F;
 
-/**
- * Simple hash function (placeholder for Poseidon)
- * In production, use the actual Poseidon implementation from Noir/bb.js
- */
-function simpleHash(input: string): bigint {
-  let hash = BigInt(0);
-  for (let i = 0; i < input.length; i++) {
-    hash = (hash * BigInt(31) + BigInt(input.charCodeAt(i))) % BigInt(2) ** BigInt(252);
-  }
-  return hash;
+  // Prepare inputs (convert to BigInt if they're strings with 0x prefix)
+  const inputs = [
+    BigInt(amount),
+    BigInt(ownerPubkey),
+    BigInt(secret)
+  ];
+
+  // Compute Poseidon hash with 3 inputs
+  // This corresponds to Noir's bn254::hash_3([amount, owner_pubkey, secret])
+  const hashBytes = poseidon(inputs);
+
+  // Convert to decimal string format (Noir-compatible)
+  const commitment = F.toObject(hashBytes).toString();
+
+  // Return as hex string with 0x prefix
+  return '0x' + BigInt(commitment).toString(16);
 }

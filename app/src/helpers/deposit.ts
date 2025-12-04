@@ -22,7 +22,8 @@ import depositVkUrl from '../assets/deposit_vk/vk.bin?url';
 export async function generateDepositProof(
   amount: string,
   ownerAddress: string,
-  vk: Uint8Array
+  vk: Uint8Array,
+  pubKey: string
 ): Promise<{
   proof: Array<string>;
   commitment: string;
@@ -36,7 +37,7 @@ export async function generateDepositProof(
   const ownerPubkey = ownerAddress;
 
   // Compute commitment
-  const commitment = computeCommitment(amount, ownerPubkey, secret);
+  const commitment = await computeCommitment(amount, ownerPubkey, secret);
 
   // Prepare circuit inputs
   const input = {
@@ -76,13 +77,14 @@ export async function generateDepositProof(
   );
   console.log('Calldata prepared:', callData);
 
-  // Encrypt note for owner (using wallet address)
+  // Encrypt note using derived encryption public key
+  // The pubKey here is the signature-derived public key, not the wallet's signing key
   const note = {
     amount: amount,
     owner_pubkey: ownerPubkey,
     secret: secret
   };
-  const ciphertext = encryptNote(note, ownerPubkey);
+  const ciphertext = encryptNote(note, pubKey);
 
   return {
     proof: callData.slice(1).map(x => x.toString()),
@@ -94,10 +96,14 @@ export async function generateDepositProof(
 
 /**
  * Generate a random secret for note
+ * Must be within BN254 field modulus
  */
 function generateRandomSecret(): string {
-  // Generate random 32 bytes
-  const bytes = new Uint8Array(32);
+  // BN254 field modulus (same as Fr.MODULUS in circomlibjs)
+  const BN254_MODULUS = BigInt('21888242871839275222246405745257275088548364400416034343698204186575808495617');
+
+  // Generate random 31 bytes (248 bits) to ensure we're below the modulus
+  const bytes = new Uint8Array(31);
   crypto.getRandomValues(bytes);
 
   // Convert to bigint
@@ -105,6 +111,9 @@ function generateRandomSecret(): string {
   for (let i = 0; i < bytes.length; i++) {
     secret = (secret << BigInt(8)) | BigInt(bytes[i]);
   }
+
+  // Additional safety check: ensure secret is within field
+  secret = secret % BN254_MODULUS;
 
   return '0x' + secret.toString(16);
 }

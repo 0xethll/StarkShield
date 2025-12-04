@@ -3,24 +3,30 @@ import React from "react";
 import { sepolia } from "@starknet-react/chains";
 import {
   StarknetConfig,
-  publicProvider,
   ready,
   braavos,
   useInjectedConnectors,
   voyager,
+  jsonRpcProvider
 } from "@starknet-react/core";
+
+function rpc() {
+  return {
+    nodeUrl: 'https://ztarknet-madara.d.karnot.xyz'
+  }
+}
  
 export function StarknetProvider({ children }: { children: React.ReactNode }) {
   const { connectors } = useInjectedConnectors({
     recommended: [ready(), braavos()],
-    includeRecommended: "onlyIfNoConnectors",
-    order: "random",
   });
+
+  const provider = jsonRpcProvider({ rpc })
  
   return (
     <StarknetConfig
       chains={[sepolia]}
-      provider={publicProvider()}
+      provider={provider}
       connectors={connectors}
       explorer={voyager}
     >

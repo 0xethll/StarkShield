@@ -15,6 +15,8 @@
     "@starknet-react/chains": "^5.0.3",
     "@starknet-react/core": "^5.0.3",
     "buffer": "^6.0.3",
+    "circomlibjs": "^0.1.7",
+    "eciesjs": "^0.4.16",
     "garaga": "=0.18.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

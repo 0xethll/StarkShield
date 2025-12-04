@@ -10,7 +10,7 @@ import { PRIVACY_POOL_ADDRESS, PRIVACY_POOL_ABI, MOCK_ERC20_ADDRESS, ERC20_ABI }
 import { saveNote } from '../helpers/storage';
 import { useCommitmentCount } from './usePrivacyPool';
 
-export function useDeposit(depositVk: Uint8Array | null, ownerAddress: string | undefined) {
+export function useDeposit(depositVk: Uint8Array | null, ownerAddress: string | undefined, pubKey: string | null | undefined) {
   const { account } = useAccount();
   const [state, setState] = useState(DepositState.Initial);
   const [error, setError] = useState<string | undefined>();
@@ -38,6 +38,11 @@ export function useDeposit(depositVk: Uint8Array | null, ownerAddress: string | 
       return;
     }
 
+    if (!pubKey) {
+      setError('Encryption keys not generated. Please generate encryption keys first.');
+      return;
+    }
+
     if (!depositVk) {
       setError('Deposit verification key not loaded');
       return;
@@ -57,7 +62,8 @@ export function useDeposit(depositVk: Uint8Array | null, ownerAddress: string | 
       const { proof, commitment, ciphertext, secret } = await generateDepositProof(
         amount,
         ownerAddress,
-        depositVk
+        depositVk,
+        pubKey
       );
 
       console.log('Proof generated:', { proof, commitment, ciphertext });
