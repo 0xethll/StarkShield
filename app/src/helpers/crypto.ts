@@ -2,6 +2,8 @@
  * Crypto utilities for note encryption and Poseidon hashing
  */
 
+import { Buffer } from 'buffer';
+
 /**
  * Simple XOR encryption for demonstration purposes
  * In production, use proper encryption like ECIES
