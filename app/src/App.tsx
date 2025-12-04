@@ -334,7 +334,7 @@ function App() {
                   {commitments.map((comm, idx) => (
                     <div key={idx} className="commitment-card">
                       <div className="commitment-card-header">
-                        <span className="commitment-index">#{comm.index}</span>
+                        <span className="commitment-index">#{idx}</span>
                         <span className="commitment-amount">
                           {comm.note ? (Number(comm.note.amount) / 1e18).toFixed(4) : 'Encrypted'} MTK
                         </span>
